@@ -181,6 +181,7 @@ fun PlayerScreen(
     playbackInfo: StateFlow<List<InfoSection>>? = null,
     onPlaybackInfoFrame: (Long) -> Unit = {},
     castingFrom: String? = null,
+    videoOverlay: (@Composable () -> Unit)? = null,
     video: @Composable () -> Unit,
 ) {
     val formFactor = LocalWindowLayout.current.formFactor
@@ -304,6 +305,7 @@ fun PlayerScreen(
     ) {
         // Harness name `player.video`: the player is open, its controls up or not.
         Box(Modifier.fillMaxSize().beyond(videoInsets).layoutProbe("player.video", reportsFocus = false)) { video() }
+        if (!pictureInPicture) videoOverlay?.invoke()
         // Until the playing item's first frame the picture stays black: the last item's frame never shows under the new
         // item's title, nor the new item's first frames under "Opening…".
         if (!state.hasFirstFrame) {

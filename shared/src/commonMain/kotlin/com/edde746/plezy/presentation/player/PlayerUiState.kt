@@ -181,6 +181,7 @@ data class PlayerUiState(
     fun menuTitle(menu: PlayerMenu): String = when (menu) {
         PlayerMenu.AUDIO -> T.player.menu.audio
         PlayerMenu.SUBTITLES -> T.player.menu.subtitles
+        PlayerMenu.DANMAKU -> if (T.locale.startsWith("zh", ignoreCase = true)) "弹幕" else "Danmaku"
         PlayerMenu.SPEED -> T.videoSettings.playbackSpeed
         PlayerMenu.CUSTOM_SPEED -> T.player.speed.customTitle
         PlayerMenu.SUBTITLE_DELAY -> subtitleDelay.title

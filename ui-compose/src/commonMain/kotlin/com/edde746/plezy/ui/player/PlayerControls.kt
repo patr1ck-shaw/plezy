@@ -860,6 +860,9 @@ private fun MenuRow(
             "player.subtitles",
         )
     }
+    if (LocalDanmaku.current != null) {
+        MenuButton(PlezyIcons.Danmaku, DanmakuText.title, PlayerMenu.DANMAKU, state.menu, buttons, onCommand, "player.danmaku")
+    }
     if (state.chapters.isNotEmpty() && !hideStripItems) {
         MenuButton(PlezyIcons.MenuBook, T.videoControls.chaptersButton, PlayerMenu.CHAPTERS, state.menu, buttons, onCommand, "player.chapters")
     }

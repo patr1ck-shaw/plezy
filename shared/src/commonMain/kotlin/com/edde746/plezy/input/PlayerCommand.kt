@@ -26,6 +26,7 @@ import dev.edde746.mpv.engine.VideoFit
 enum class PlayerMenu {
     AUDIO,
     SUBTITLES,
+    DANMAKU,
     SPEED,
     CUSTOM_SPEED,
     SUBTITLE_DELAY,

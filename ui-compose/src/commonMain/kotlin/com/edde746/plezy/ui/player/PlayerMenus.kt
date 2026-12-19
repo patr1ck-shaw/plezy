@@ -167,6 +167,7 @@ internal fun PlayerMenuSheet(
     val moved = LocalMovedBarButtons.current
     val pip = LocalPictureInPictureHost.current
     val pipFailed = LocalPictureInPictureFailed.current
+    val danmaku = LocalDanmaku.current
     PlezySheet(
         onDismiss = { onCommand(PlayerCommand.CloseMenu) },
         modifier = Modifier
@@ -189,7 +190,7 @@ internal fun PlayerMenuSheet(
         },
         dockInLandscape = menu.docksInLandscape,
     ) {
-        CompositionLocalProvider(LocalMovedBarButtons provides moved, LocalPictureInPictureHost provides pip, LocalPictureInPictureFailed provides pipFailed) {
+        CompositionLocalProvider(LocalMovedBarButtons provides moved, LocalPictureInPictureHost provides pip, LocalPictureInPictureFailed provides pipFailed, LocalDanmaku provides danmaku) {
             // The sheet focuses the menu it opens with; one that follows in it takes focus here, in the sheet's composition.
             FocusOnChange(menu, initial, onOpen = false)
             PlayerMenuContent(menu, state, initial, pages, queueTab.value, onCommand, Modifier.weight(1f, fill = false))
@@ -469,6 +470,7 @@ private fun PlayerMenuContent(
                 queue = { QueueList(state.queue, playing = !state.paused, if (queueTab) initial else elsewhere, onCommand, Modifier) },
             )
         }
+        PlayerMenu.DANMAKU -> DanmakuMenuPage(initial, modifier)
         // The player opens Audio and Subtitles, each its own list, in place of the two-column tracks sheet.
         PlayerMenu.TRACKS -> Unit
     }
