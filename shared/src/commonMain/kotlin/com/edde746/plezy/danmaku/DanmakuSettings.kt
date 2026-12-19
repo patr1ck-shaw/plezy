@@ -12,6 +12,9 @@ object DanmakuSettings {
     const val DEFAULT_API_BASE = "http://127.0.0.1:9321"
     const val MIN_LANES = 1
     const val MAX_LANES = 24
+    const val DEFAULT_FONT_SIZE = 22
+    const val MIN_FONT_SIZE = 12
+    const val MAX_FONT_SIZE = 48
 
     fun normalizeBase(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
@@ -47,10 +50,23 @@ object DanmakuSettings {
         DanmakuSpeed.serializer(),
         policy = SettingPolicy.RESET,
     )
-    val fontScale = AppSetting(
-        "danmaku_font_scale",
-        DanmakuFontScale.NORMAL,
-        DanmakuFontScale.serializer(),
+    val fontSize = AppSetting(
+        "danmaku_font_size",
+        DEFAULT_FONT_SIZE,
+        Int.serializer(),
+        normalize = { it.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE) },
+        policy = SettingPolicy.RESET,
+    )
+    val font = AppSetting(
+        "danmaku_font",
+        DanmakuFont.DEFAULT,
+        DanmakuFont.serializer(),
+        policy = SettingPolicy.RESET,
+    )
+    val bold = AppSetting(
+        "danmaku_bold",
+        false,
+        Boolean.serializer(),
         policy = SettingPolicy.RESET,
     )
     val area = AppSetting(

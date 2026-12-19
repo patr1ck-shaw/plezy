@@ -18,18 +18,24 @@ enum class DanmakuSpeed(val travelSeconds: Double) {
     FAST(5.0),
 }
 
-@Serializable
-enum class DanmakuFontScale(val scale: Float) {
-    SMALL(0.75f),
-    NORMAL(1.0f),
-    LARGE(1.35f),
-}
-
 /** Full: scrolling comments plus top and bottom fixed ones. ScrollOnly: scrolling comments only. */
 @Serializable
 enum class DanmakuArea {
     FULL,
     SCROLL_ONLY,
+}
+
+/** Font family used for the comments. [DEFAULT] keeps the app's regular sans-serif face. */
+@Serializable
+enum class DanmakuFont {
+    DEFAULT,
+    KAITI,
+    SONGTI,
+    HEITI,
+    YAHEI,
+    FANGSONG,
+    DENGXIAN,
+    LISHU,
 }
 
 /**

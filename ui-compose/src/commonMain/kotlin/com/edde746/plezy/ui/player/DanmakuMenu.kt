@@ -1,6 +1,7 @@
 package com.edde746.plezy.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -28,23 +31,28 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.danmaku.DanmakuArea
-import com.edde746.plezy.danmaku.DanmakuFontScale
+import com.edde746.plezy.danmaku.DanmakuFont
 import com.edde746.plezy.danmaku.DanmakuMatch
 import com.edde746.plezy.danmaku.DanmakuOpacity
+import com.edde746.plezy.danmaku.DanmakuSettings
 import com.edde746.plezy.danmaku.DanmakuSpeed
-import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.ButtonStyle
+import com.edde746.plezy.ui.components.ChoiceMenu
+import com.edde746.plezy.ui.components.MenuChoice
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.PlezyToggleSurface
 import com.edde746.plezy.ui.components.RowSwitch
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
+import com.edde746.plezy.ui.settings.PlezySlider
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
+import kotlin.math.roundToInt
 
 /**
- * The danmaku page of the player menu: on/off, the service connection, the display settings and manual matching. It is
- * self-contained and reads [LocalDanmaku]; when that is absent the page only explains that the service is unavailable.
+ * The danmaku page of the player menu: on/off, display settings, a compact collapsible connection section and manual
+ * matching. The display settings come first and the connection section only expands on request, so it never pushes the
+ * main controls out of view. It is self-contained and reads [LocalDanmaku].
  */
 @Composable
 internal fun DanmakuMenuPage(initial: FocusRequester, modifier: Modifier = Modifier) {
@@ -61,6 +69,7 @@ internal fun DanmakuMenuPage(initial: FocusRequester, modifier: Modifier = Modif
     val tokenField = rememberTextFieldState(config.apiToken)
     val searchField = rememberTextFieldState()
     val density = LocalPlezyDimens.current
+    var connectionExpanded by remember { mutableStateOf(false) }
 
     MenuList(modifier) {
         PlezyToggleSurface(
@@ -95,31 +104,6 @@ internal fun DanmakuMenuPage(initial: FocusRequester, modifier: Modifier = Modif
             }
         }
 
-        SectionTitle(DanmakuText.connection)
-        OutlinedTextField(
-            state = baseField,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            label = { Text(DanmakuText.apiBase) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
-                .layoutProbe("player.danmaku.apiBase"),
-        )
-        OutlinedTextField(
-            state = tokenField,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            label = { Text(DanmakuText.apiToken) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
-                .layoutProbe("player.danmaku.apiToken"),
-        )
-        PlezyButton(
-            text = DanmakuText.save,
-            onClick = { controller.applyConnection(baseField.text.toString(), tokenField.text.toString()) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            style = ButtonStyle.SECONDARY,
-            fill = true,
-        )
-
         SectionTitle(DanmakuText.display)
         CycleRow(DanmakuText.opacity, config.opacity.label, "player.danmaku.opacity") {
             controller.setOpacity(
@@ -139,20 +123,91 @@ internal fun DanmakuMenuPage(initial: FocusRequester, modifier: Modifier = Modif
                 },
             )
         }
-        CycleRow(DanmakuText.fontSize, config.fontScale.label, "player.danmaku.fontSize") {
-            controller.setFontScale(
-                when (config.fontScale) {
-                    DanmakuFontScale.SMALL -> DanmakuFontScale.NORMAL
-                    DanmakuFontScale.NORMAL -> DanmakuFontScale.LARGE
-                    DanmakuFontScale.LARGE -> DanmakuFontScale.SMALL
-                },
-            )
+        FontRow(current = config.font, onPick = { controller.setFont(it) })
+        SliderRow(
+            label = DanmakuText.fontSize,
+            valueText = config.fontSize.toString(),
+            value = config.fontSize.toFloat(),
+            range = DanmakuSettings.MIN_FONT_SIZE.toFloat()..DanmakuSettings.MAX_FONT_SIZE.toFloat(),
+            steps = DanmakuSettings.MAX_FONT_SIZE - DanmakuSettings.MIN_FONT_SIZE - 1,
+            onChange = { controller.setFontSize(it.roundToInt()) },
+            onChangeFinished = { controller.commitSliders() },
+            probe = "player.danmaku.fontSize",
+        )
+        PlezyToggleSurface(
+            checked = config.bold,
+            onCheckedChange = { controller.setBold(it) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = density.controlHeight)
+                .layoutProbe("player.danmaku.bold"),
+            color = Color.Transparent,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    DanmakuText.bold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                RowSwitch(config.bold, enabled = true)
+            }
         }
         CycleRow(DanmakuText.area, config.area.label, "player.danmaku.area") {
             controller.setArea(if (config.area == DanmakuArea.FULL) DanmakuArea.SCROLL_ONLY else DanmakuArea.FULL)
         }
-        CycleRow(DanmakuText.maxLanes, config.maxLanes.toString(), "player.danmaku.maxLanes") {
-            controller.setMaxLanes(nextLaneCount(config.maxLanes))
+        SliderRow(
+            label = DanmakuText.maxLanes,
+            valueText = config.maxLanes.toString(),
+            value = config.maxLanes.toFloat(),
+            range = DanmakuSettings.MIN_LANES.toFloat()..DanmakuSettings.MAX_LANES.toFloat(),
+            steps = DanmakuSettings.MAX_LANES - DanmakuSettings.MIN_LANES - 1,
+            onChange = { controller.setMaxLanes(it.roundToInt()) },
+            onChangeFinished = { controller.commitSliders() },
+            probe = "player.danmaku.maxLanes",
+        )
+
+        SheetRow(
+            label = DanmakuText.connection,
+            onClick = { connectionExpanded = !connectionExpanded },
+            modifier = Modifier.layoutProbe("player.danmaku.connection"),
+            detail = config.apiBase,
+            trailing = {
+                Icon(
+                    if (connectionExpanded) PlezyIcons.KeyboardArrowDown else PlezyIcons.ChevronRight,
+                    contentDescription = null,
+                    Modifier.size(20.dp),
+                )
+            },
+        )
+        if (connectionExpanded) {
+            OutlinedTextField(
+                state = baseField,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = { Text(DanmakuText.apiBase) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                    .layoutProbe("player.danmaku.apiBase"),
+            )
+            OutlinedTextField(
+                state = tokenField,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = { Text(DanmakuText.apiToken) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                    .layoutProbe("player.danmaku.apiToken"),
+            )
+            PlezyButton(
+                text = DanmakuText.save,
+                onClick = {
+                    controller.applyConnection(baseField.text.toString(), tokenField.text.toString())
+                    connectionExpanded = false
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                style = ButtonStyle.SECONDARY,
+                fill = true,
+            )
         }
 
         SectionTitle(DanmakuText.searchTitle)
@@ -199,6 +254,32 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
+private fun FontRow(current: DanmakuFont, onPick: (DanmakuFont) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var mounted by remember { mutableStateOf(false) }
+    if (open) mounted = true
+    Box(Modifier.fillMaxWidth()) {
+        SheetRow(
+            label = DanmakuText.fontFamily,
+            onClick = { open = true },
+            modifier = Modifier.layoutProbe("player.danmaku.font"),
+            detail = current.label,
+            trailing = { Icon(PlezyIcons.ArrowDropDown, contentDescription = null, Modifier.size(20.dp)) },
+        )
+        if (mounted) {
+            ChoiceMenu(
+                expanded = open,
+                onDismiss = { open = false },
+                title = DanmakuText.fontFamily,
+                choices = DanmakuFont.entries.map { MenuChoice(it.label, it == current) },
+                onPick = { index -> onPick(DanmakuFont.entries[index]) },
+                probe = "player.danmaku.font",
+            )
+        }
+    }
+}
+
+@Composable
 private fun CycleRow(label: String, value: String, probe: String, onClick: () -> Unit) {
     SheetRow(
         label = label,
@@ -207,6 +288,34 @@ private fun CycleRow(label: String, value: String, probe: String, onClick: () ->
         modifier = Modifier.layoutProbe(probe),
         trailing = { Icon(PlezyIcons.ChevronRight, contentDescription = null, Modifier.size(20.dp)) },
     )
+}
+
+@Composable
+private fun SliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onChange: (Float) -> Unit,
+    onChangeFinished: () -> Unit,
+    probe: String,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(valueText, style = MaterialTheme.typography.bodySmall, color = PlezyColors.MutedContent)
+        }
+        PlezySlider(
+            value = value,
+            onChange = onChange,
+            range = range,
+            steps = steps,
+            label = label,
+            modifier = Modifier.layoutProbe(probe),
+            onChangeFinished = onChangeFinished,
+        )
+    }
 }
 
 @Composable
@@ -250,20 +359,20 @@ private val DanmakuSpeed.label: String
         DanmakuSpeed.FAST -> DanmakuText.t("快", "Fast")
     }
 
-private val DanmakuFontScale.label: String
-    get() = when (this) {
-        DanmakuFontScale.SMALL -> DanmakuText.t("小", "Small")
-        DanmakuFontScale.NORMAL -> DanmakuText.t("中", "Medium")
-        DanmakuFontScale.LARGE -> DanmakuText.t("大", "Large")
-    }
-
 private val DanmakuArea.label: String
     get() = when (this) {
         DanmakuArea.FULL -> DanmakuText.areaFull
         DanmakuArea.SCROLL_ONLY -> DanmakuText.areaScrollOnly
     }
 
-private fun nextLaneCount(current: Int): Int {
-    val presets = listOf(4, 8, 12, 16, 20, 24)
-    return presets.firstOrNull { it > current } ?: presets.first()
-}
+private val DanmakuFont.label: String
+    get() = when (this) {
+        DanmakuFont.DEFAULT -> DanmakuText.fontDefault
+        DanmakuFont.KAITI -> DanmakuText.fontKaiti
+        DanmakuFont.SONGTI -> DanmakuText.fontSongti
+        DanmakuFont.HEITI -> DanmakuText.fontHeiti
+        DanmakuFont.YAHEI -> DanmakuText.fontYahei
+        DanmakuFont.FANGSONG -> DanmakuText.fontFangsong
+        DanmakuFont.DENGXIAN -> DanmakuText.fontDengxian
+        DanmakuFont.LISHU -> DanmakuText.fontLishu
+    }

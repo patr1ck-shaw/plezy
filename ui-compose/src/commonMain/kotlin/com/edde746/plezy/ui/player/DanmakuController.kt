@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.edde746.plezy.danmaku.DanmakuArea
 import com.edde746.plezy.danmaku.DanmakuClient
 import com.edde746.plezy.danmaku.DanmakuComment
-import com.edde746.plezy.danmaku.DanmakuFontScale
+import com.edde746.plezy.danmaku.DanmakuFont
 import com.edde746.plezy.danmaku.DanmakuMatch
 import com.edde746.plezy.danmaku.DanmakuOpacity
 import com.edde746.plezy.danmaku.DanmakuSettings
@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The player's danmaku controller; null outside the player route, so every hook is a no-op elsewhere. */
@@ -45,6 +46,16 @@ internal object DanmakuText {
     val opacity get() = t("不透明度", "Opacity")
     val speed get() = t("速度", "Speed")
     val fontSize get() = t("字号", "Font size")
+    val fontFamily get() = t("字体", "Font")
+    val fontDefault get() = t("默认（系统）", "Default")
+    val fontKaiti get() = t("楷体", "KaiTi")
+    val fontSongti get() = t("宋体", "SimSun")
+    val fontHeiti get() = t("黑体", "SimHei")
+    val fontYahei get() = t("微软雅黑", "Microsoft YaHei")
+    val fontFangsong get() = t("仿宋", "FangSong")
+    val fontDengxian get() = t("等线", "DengXian")
+    val fontLishu get() = t("隶书", "LiSu")
+    val bold get() = t("加粗", "Bold")
     val area get() = t("区域", "Area")
     val areaFull get() = t("全部", "Full")
     val areaScrollOnly get() = t("仅滚动", "Scroll only")
@@ -74,7 +85,9 @@ internal data class DanmakuConfig(
     val apiToken: String = "",
     val opacity: DanmakuOpacity = DanmakuOpacity.NORMAL,
     val speed: DanmakuSpeed = DanmakuSpeed.NORMAL,
-    val fontScale: DanmakuFontScale = DanmakuFontScale.NORMAL,
+    val fontSize: Int = DanmakuSettings.DEFAULT_FONT_SIZE,
+    val font: DanmakuFont = DanmakuFont.DEFAULT,
+    val bold: Boolean = false,
     val area: DanmakuArea = DanmakuArea.FULL,
     val maxLanes: Int = DanmakuSettings.MAX_LANES,
 )
@@ -110,6 +123,7 @@ internal class DanmakuController(
     private var currentQuery = ""
     private var loadJob: Job? = null
     private var searchJob: Job? = null
+    private var sliderWriteJob: Job? = null
     private val commentCache = HashMap<Long, List<DanmakuComment>>()
     private val matchCache = HashMap<String, List<DanmakuMatch>>()
 
@@ -122,7 +136,9 @@ internal class DanmakuController(
                     apiToken = settings.value(DanmakuSettings.apiToken),
                     opacity = settings.value(DanmakuSettings.opacity),
                     speed = settings.value(DanmakuSettings.speed),
-                    fontScale = settings.value(DanmakuSettings.fontScale),
+                    fontSize = settings.value(DanmakuSettings.fontSize).coerceIn(DanmakuSettings.MIN_FONT_SIZE, DanmakuSettings.MAX_FONT_SIZE),
+                    font = settings.value(DanmakuSettings.font),
+                    bold = settings.value(DanmakuSettings.bold),
                     area = settings.value(DanmakuSettings.area),
                     maxLanes = settings.value(DanmakuSettings.maxLanes).coerceIn(DanmakuSettings.MIN_LANES, DanmakuSettings.MAX_LANES),
                 )
@@ -184,9 +200,23 @@ internal class DanmakuController(
         write(DanmakuSettings.speed, value)
     }
 
-    fun setFontScale(value: DanmakuFontScale) {
-        _state.update { it.copy(config = it.config.copy(fontScale = value)) }
-        write(DanmakuSettings.fontScale, value)
+    fun setFontSize(value: Int) {
+        val size = value.coerceIn(DanmakuSettings.MIN_FONT_SIZE, DanmakuSettings.MAX_FONT_SIZE)
+        if (_state.value.config.fontSize == size) return
+        _state.update { it.copy(config = it.config.copy(fontSize = size)) }
+        scheduleSliderWrite()
+    }
+
+    fun setFont(value: DanmakuFont) {
+        if (_state.value.config.font == value) return
+        _state.update { it.copy(config = it.config.copy(font = value)) }
+        write(DanmakuSettings.font, value)
+    }
+
+    fun setBold(value: Boolean) {
+        if (_state.value.config.bold == value) return
+        _state.update { it.copy(config = it.config.copy(bold = value)) }
+        write(DanmakuSettings.bold, value)
     }
 
     fun setArea(value: DanmakuArea) {
@@ -196,8 +226,36 @@ internal class DanmakuController(
 
     fun setMaxLanes(value: Int) {
         val lanes = value.coerceIn(DanmakuSettings.MIN_LANES, DanmakuSettings.MAX_LANES)
+        if (_state.value.config.maxLanes == lanes) return
         _state.update { it.copy(config = it.config.copy(maxLanes = lanes)) }
-        write(DanmakuSettings.maxLanes, lanes)
+        scheduleSliderWrite()
+    }
+
+    fun commitSliders() {
+        sliderWriteJob?.cancel()
+        sliderWriteJob = scope.launch { writeSliderSettings() }
+    }
+
+    private fun scheduleSliderWrite() {
+        sliderWriteJob?.cancel()
+        sliderWriteJob = scope.launch {
+            delay(300)
+            writeSliderSettings()
+        }
+    }
+
+    private suspend fun writeSliderSettings() {
+        val config = _state.value.config
+        try {
+            settings.set(
+                DanmakuSettings.fontSize, config.fontSize,
+                DanmakuSettings.maxLanes, config.maxLanes,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = errorMessage(e)) }
+        }
     }
 
     fun applyConnection(base: String, token: String) {
